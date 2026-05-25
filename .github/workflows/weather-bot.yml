@@ -2,25 +2,27 @@ name: Daily Weather Logger (JS)
 
 on:
   schedule:
-    # Berjalan otomatis setiap hari jam 00:00 UTC (Jam 07:00 WIB pagi)
+    # Berjalan otomatis setiap hari jam 00:00 UTC (Sama dengan jam 07:00 WIB pagi)
     - cron: '0 0 * * *'
-  workflow_dispatch: # Tombol rahasia untuk jalan manual
+  workflow_dispatch: # Tombol rahasia agar kita bisa menjalankan bot ini secara manual kapan saja
 
 jobs:
   log-weather:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4 # Diperbarui ke v4
+        uses: actions/checkout@v3
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4 # Diperbarui ke v4
+        uses: actions/setup-node@v3
         with:
           node-version: '20'
 
+      # Menjalankan script JavaScript yang sudah kita buat tadi
       - name: Run weather script
         run: node fetch_weather.js
 
+      # Melakukan commit otomatis agar kotak GitHub berubah menjadi hijau
       - name: Commit and Push changes
         run: |
           git config --local user.email "action@github.com"
