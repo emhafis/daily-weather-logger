@@ -5,3 +5,4 @@
 | 2026-05-25 06:46:47 | 30.5°C | 10.2 km/h | Cerah/Berawan |
 | 2026-05-25 06:50:32 | 30.5°C | 10.2 km/h | Cerah/Berawan |
 | 2026-05-26 04:11:54 | 30.5°C | 1.9 km/h | Cerah/Berawan |
+| 2026-05-27 04:25:48 | 30.7°C | 3.3 km/h | Cerah/Berawan |
