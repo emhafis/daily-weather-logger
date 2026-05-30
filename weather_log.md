@@ -8,3 +8,4 @@
 | 2026-05-27 04:25:48 | 30.7°C | 3.3 km/h | Cerah/Berawan |
 | 2026-05-28 04:15:12 | 31.8°C | 1.3 km/h | Cerah/Berawan |
 | 2026-05-29 04:17:07 | 33.5°C | 0 km/h | Cerah/Berawan |
+| 2026-05-30 04:01:59 | 33.3°C | 2.7 km/h | Hujan/Badai |
