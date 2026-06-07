@@ -2,8 +2,10 @@ name: Daily Weather Logger (JS)
 
 on:
   schedule:
-    # Berjalan otomatis setiap hari jam 00:00 UTC (Sama dengan jam 07:00 WIB pagi)
-    - cron: '0 0 * * *'
+    # Berjalan 3 kali sehari: Jam 07:00 WIB, 13:00 WIB, dan 19:00 WIB
+    - cron: '0 0 * * *'   # 00:00 UTC / 07:00 WIB
+    - cron: '0 6 * * *'   # 06:00 UTC / 13:00 WIB
+    - cron: '0 12 * * *'  # 12:00 UTC / 19:00 WIB
   workflow_dispatch: # Tombol rahasia agar kita bisa menjalankan bot ini secara manual kapan saja
 
 jobs:
@@ -25,7 +27,7 @@ jobs:
       # Melakukan commit otomatis agar kotak GitHub berubah menjadi hijau
       - name: Commit and Push changes
         run: |
-          git config --local user.email "emhafis04@gmail.com"
+          git config --local user.email "134204776+emhafis@users.noreply.github.com"
           git config --local user.name "emhafis"
           git add weather_log.md
           git commit -m "Update daily weather log (JS) [skip ci]" || echo "No changes to commit"
