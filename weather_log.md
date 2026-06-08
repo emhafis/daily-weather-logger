@@ -18,3 +18,4 @@
 | 2026-06-06 04:05:48 | 34.2°C | 10.5 km/h | Cerah/Berawan |
 | 2026-06-07 04:42:26 | 34.1°C | 7.4 km/h | Cerah/Berawan |
 | 2026-06-07 22:47:00 | 29°C | 2.6 km/h | Cerah/Berawan |
+| 2026-06-08 12:25:31 | 35.1°C | 5 km/h | Cerah/Berawan |
