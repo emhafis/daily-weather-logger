@@ -4,11 +4,16 @@ on:
   schedule:
     # Berjalan sekali sehari setiap jam 01:00 WIB (18:00 UTC hari sebelumnya)
     - cron: '0 18 * * *'
-  workflow_dispatch: # Tetap bisa dijalankan manual lewat tombol
+  workflow_dispatch: # Tetap bisa dijalankan manual lewat tombol Actions
 
 jobs:
   log-weather:
     runs-on: ubuntu-latest
+    
+    # Memberikan izin token untuk menulis/push ke repositori
+    permissions:
+      contents: write
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v3
@@ -25,6 +30,5 @@ jobs:
           git config --local user.email "134204776+emhafis@users.noreply.github.com"
           git config --local user.name "emhafis"
 
-      # Skrip ini sekarang akan mengacak jumlah log, mengacak jam, dan push sekaligus
-      - name: Run weather script and Commit
+      - name: Run weather script
         run: node fetch_weather.js
