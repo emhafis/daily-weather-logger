@@ -1,114 +1,147 @@
-const fs = require('fs');
-const { execSync } = require('child_process');
+const fs = require("fs");
+const { execSync } = require("child_process");
 
 const LATITUDE = "-6.20";
 const LONGITUDE = "106.84";
-const URL = `https://api.open-meteo.com/v1/forecast?latitude=${LATITUDE}&longitude=${LONGITUDE}&current_weather=true`;
 
-// Fungsi untuk mengambil data cuaca asli saat ini
-async function fetchWeatherData() {
-    try {
-        const response = await fetch(URL);
-        const data = await response.json();
-        return data.current_weather || null;
-    } catch (error) {
-        console.error(`Gagal mengambil API cuaca: ${error.message}`);
-        return null;
-    }
+const URL =
+  `https://api.open-meteo.com/v1/forecast?latitude=${LATITUDE}&longitude=${LONGITUDE}&current_weather=true`;
+
+const scheduleFile = "schedule.json";
+const logFile = "weather_log.md";
+
+function getWeekString(date = new Date()) {
+
+    const firstDay = new Date(date.getFullYear(),0,1);
+
+    const week = Math.ceil((((date-firstDay)/86400000)+firstDay.getDay()+1)/7);
+
+    return `${date.getFullYear()}-W${week}`;
 }
 
-async function runRandomLogger() {
-    console.log("Memulai simulasi pencatatan cuaca acak...");
+function randomDays() {
 
-    // 1. Tentukan jumlah commit acak untuk HARI INI (1 sampai 4 commit)
-    const minCommits = 1;
-    const maxCommits = 4;
-    const totalCommitsToday = Math.floor(Math.random() * (maxCommits - minCommits + 1) + minCommits);
-    console.log(`Hari ini bot akan melakukan ${totalCommitsToday} commit acak.`);
+    const totalDays = Math.random() < 0.5 ? 3 : 4;
 
-    // Ambil data cuaca saat ini sebagai basis data log
-    const weather = await fetchWeatherData();
-    if (!weather) {
-        console.log("Data cuaca tidak ditemukan, membatalkan proses.");
+    const result = [];
+
+    while(result.length < totalDays){
+
+        const day = Math.floor(Math.random()*7);
+
+        if(!result.includes(day)){
+
+            result.push(day);
+
+        }
+
+    }
+
+    return result.sort();
+
+}
+
+function loadSchedule(){
+
+    const week = getWeekString();
+
+    if(fs.existsSync(scheduleFile)){
+
+        const data = JSON.parse(fs.readFileSync(scheduleFile));
+
+        if(data.week === week){
+
+            return data;
+
+        }
+
+    }
+
+    const data = {
+
+        week,
+
+        days: randomDays()
+
+    };
+
+    fs.writeFileSync(scheduleFile,JSON.stringify(data,null,2));
+
+    return data;
+
+}
+
+async function fetchWeather(){
+
+    const response = await fetch(URL);
+
+    const data = await response.json();
+
+    return data.current_weather;
+
+}
+
+async function main(){
+
+    const schedule = loadSchedule();
+
+    const today = new Date().getDay();
+
+    console.log("Minggu :",schedule.week);
+
+    console.log("Hari aktif :",schedule.days);
+
+    if(!schedule.days.includes(today)){
+
+        console.log("Hari ini tidak dijadwalkan melakukan logging.");
+
         return;
+
     }
 
-    const temp = weather.temperature;
-    const windspeed = weather.windspeed;
-    const weatherDesc = weather.weathercode <= 3 ? "Cerah/Berawan" : "Hujan/Badai";
+    const weather = await fetchWeather();
 
-    // 2. Buat daftar waktu acak di MASA LALU (Mundur dari waktu sekarang)
-    const randomHours = [];
-    const sekarang = new Date();
+    if(!weather){
 
-    while (randomHours.length < totalCommitsToday) {
-        const targetDate = new Date(sekarang.getTime());
-        
-        // Mengacak waktu mundur (antara 1 hingga 15 jam yang lalu)
-        const jamMundur = Math.floor(Math.random() * 15) + 1;
-        const menitMundur = Math.floor(Math.random() * 60);
-        const detikMundur = Math.floor(Math.random() * 60);
-        
-        targetDate.setHours(targetDate.getHours() - jamMundur);
-        targetDate.setMinutes(targetDate.getMinutes() - menitMundur);
-        targetDate.setSeconds(detikMundur);
-        
-        const timeString = targetDate.toISOString();
-        if (!randomHours.includes(timeString)) {
-            randomHours.push(timeString);
-        }
+        console.log("Tidak dapat mengambil data.");
+
+        return;
+
     }
 
-    // Urutkan waktu dari yang paling lampau agar histori git berurutan kronologis
-    randomHours.sort((a, b) => new Date(a) - new Date(b));
+    if(!fs.existsSync(logFile)){
 
-    // 3. Lakukan looping untuk membuat log dan commit di tempat
-    const logFile = 'weather_log.md';
-    
-    // Inisialisasi header jika file belum ada
-    if (!fs.existsSync(logFile)) {
-        const header = "| Waktu (WIB) | Temperatur | Kecepatan Angin | Kondisi |\n| :--- | :---: | :---: | :--- |\n";
-        fs.writeFileSync(logFile, header);
+        fs.writeFileSync(
+            logFile,
+`| Waktu | Temperatur | Angin | Weather Code |
+|---|---:|---:|---:|
+`
+        );
+
     }
 
-    for (let i = 0; i < randomHours.length; i++) {
-        const fakeTimeUTC = new Date(randomHours[i]);
-        
-        // Konversi ke format string WIB untuk isi tabel markdown
-        const timeWIBStr = fakeTimeUTC.toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }).substring(0, 19);
-        
-        // Tulis baris baru ke Markdown
-        const logEntry = `| ${timeWIBStr} | ${temp}°C | ${windspeed} km/h | ${weatherDesc} |\n`;
-        fs.appendFileSync(logFile, logEntry);
+    const now = new Date();
 
-        // Format waktu ISO untuk Git injection
-        const gitTimestamp = fakeTimeUTC.toISOString();
+    const line =
+`| ${now.toLocaleString("sv-SE",{timeZone:"Asia/Jakarta"})} | ${weather.temperature}°C | ${weather.windspeed} km/h | ${weather.weathercode} |
+`;
 
-        console.log(`Membuat commit ke-${i + 1} untuk jam: ${timeWIBStr}`);
+    fs.appendFileSync(logFile,line);
 
-        // Jalankan git commit langsung via Node.js dengan manipulasi tanggal
-        try {
-            execSync(`git add ${logFile}`);
-            execSync(`git commit --date="${gitTimestamp}" -m "chore: update daily weather log (JS) [skip ci]"`, {
-                env: {
-                    ...process.env,
-                    GIT_AUTHOR_DATE: gitTimestamp,
-                    GIT_COMMITTER_DATE: gitTimestamp
-                }
-            });
-        } catch (e) {
-            console.log("Tidak ada perubahan atau terjadi error pada git commit.");
-        }
+    execSync(`git add ${logFile} ${scheduleFile}`);
+
+    try{
+
+        execSync(`git commit -m "chore: weather log"`);
+
+        console.log("Commit berhasil.");
+
+    }catch{
+
+        console.log("Tidak ada perubahan.");
+
     }
 
-    // 4. Setelah semua commit selesai, dorong sekaligus ke GitHub
-    try {
-        console.log("Mendorong seluruh commit acak ke GitHub...");
-        execSync('git push origin main');
-        console.log("Semua proses selesai dengan sukses!");
-    } catch (error) {
-        console.error(`Gagal melakukan git push: ${error.message}`);
-    }
 }
 
-runRandomLogger();
+main();
