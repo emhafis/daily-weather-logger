@@ -1,34 +1,34 @@
-name: Daily Weather Logger (JS)
+name: Daily Weather Logger
 
 on:
   schedule:
-    # Berjalan sekali sehari setiap jam 01:00 WIB (18:00 UTC hari sebelumnya)
     - cron: '0 18 * * *'
-  workflow_dispatch: # Tetap bisa dijalankan manual lewat tombol Actions
+  workflow_dispatch:
 
 jobs:
-  log-weather:
+  weather:
     runs-on: ubuntu-latest
-    
-    # Memberikan izin token untuk menulis/push ke repositori
+
     permissions:
       contents: write
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Mengambil seluruh histori agar push berjalan lancar
+          fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: 20
 
       - name: Configure Git
         run: |
-          git config --local user.email "134204776+emhafis@users.noreply.github.com"
-          git config --local user.name "emhafis"
+          git config user.name "emhafis"
+          git config user.email "134204776+emhafis@users.noreply.github.com"
 
-      - name: Run weather script
+      - name: Run Script
         run: node fetch_weather.js
+
+      - name: Push
+        run: |
+          git push
