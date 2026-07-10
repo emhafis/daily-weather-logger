@@ -2,8 +2,10 @@ name: Daily Weather Logger
 
 on:
   schedule:
-    - cron: '0 18 * * *'
-  workflow_dispatch:
+    # Berjalan otomatis setiap hari pukul 05:00 UTC (12:00 WIB siang)
+    # Dipindahkan ke siang hari agar eksekusi log tidak salah mengira pergantian tanggal malam hari
+    - cron: '0 5 * * *'
+  workflow_dispatch: # Memungkinkan Anda memicu bot secara manual dari tab Actions di GitHub
 
 jobs:
   weather:
@@ -13,22 +15,25 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Configure Git
+      - name: Configure Git Author
         run: |
           git config user.name "emhafis"
           git config user.email "134204776+emhafis@users.noreply.github.com"
 
-      - name: Run Script
+      - name: Execute Logger Script
         run: node fetch_weather.js
 
-      - name: Push
+      - name: Safe Push Changes to Remote
         run: |
+          git pull --rebase origin main || true
           git push
