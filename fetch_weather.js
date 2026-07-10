@@ -4,144 +4,151 @@ const { execSync } = require("child_process");
 const LATITUDE = "-6.20";
 const LONGITUDE = "106.84";
 
-const URL =
+const WEATHER_URL =
   `https://api.open-meteo.com/v1/forecast?latitude=${LATITUDE}&longitude=${LONGITUDE}&current_weather=true`;
 
-const scheduleFile = "schedule.json";
-const logFile = "weather_log.md";
+const SCHEDULE_FILE = "schedule.json";
+const LOG_FILE = "weather_log.md";
+
+const ACTIVE_DAYS_PER_WEEK = 4;
+const MIN_COMMITS = 3;
+const MAX_COMMITS = 6;
 
 function getWeekString(date = new Date()) {
+  const firstDay = new Date(date.getFullYear(), 0, 1);
 
-    const firstDay = new Date(date.getFullYear(),0,1);
+  const week = Math.ceil(
+    (((date - firstDay) / 86400000) + firstDay.getDay() + 1) / 7
+  );
 
-    const week = Math.ceil((((date-firstDay)/86400000)+firstDay.getDay()+1)/7);
-
-    return `${date.getFullYear()}-W${week}`;
+  return `${date.getFullYear()}-W${week}`;
 }
 
 function randomDays() {
+  const days = new Set();
 
-    const totalDays = Math.random() < 0.5 ? 3 : 4;
+  while (days.size < ACTIVE_DAYS_PER_WEEK) {
+    days.add(Math.floor(Math.random() * 7));
+  }
 
-    const result = [];
+  return [...days].sort((a, b) => a - b);
+}
 
-    while(result.length < totalDays){
+function loadSchedule() {
+  const currentWeek = getWeekString();
 
-        const day = Math.floor(Math.random()*7);
+  if (fs.existsSync(SCHEDULE_FILE)) {
+    const schedule = JSON.parse(fs.readFileSync(SCHEDULE_FILE, "utf8"));
 
-        if(!result.includes(day)){
-
-            result.push(day);
-
-        }
-
+    if (schedule.week === currentWeek) {
+      return schedule;
     }
+  }
 
-    return result.sort();
+  const schedule = {
+    week: currentWeek,
+    days: randomDays(),
+  };
 
+  fs.writeFileSync(
+    SCHEDULE_FILE,
+    JSON.stringify(schedule, null, 2)
+  );
+
+  return schedule;
 }
 
-function loadSchedule(){
+async function fetchWeather() {
+  const response = await fetch(WEATHER_URL);
 
-    const week = getWeekString();
+  if (!response.ok) {
+    throw new Error("Failed to fetch weather.");
+  }
 
-    if(fs.existsSync(scheduleFile)){
+  const data = await response.json();
 
-        const data = JSON.parse(fs.readFileSync(scheduleFile));
+  return data.current_weather;
+}
 
-        if(data.week === week){
+function createLogFile() {
+  if (fs.existsSync(LOG_FILE)) return;
 
-            return data;
+  fs.writeFileSync(
+    LOG_FILE,
+`| Waktu | Temperatur | Angin | Weather Code |
+|---|---:|---:|---:|
+`
+  );
+}
 
-        }
+function appendLog(weather, index, totalCommit) {
+  const now = new Date();
 
+  const timestamp = now.toLocaleString("sv-SE", {
+    timeZone: "Asia/Jakarta",
+  });
+
+  const line =
+`| ${timestamp} | ${weather.temperature}°C | ${weather.windspeed} km/h | ${weather.weathercode} | commit ${index}/${totalCommit} |
+`;
+
+  fs.appendFileSync(LOG_FILE, line);
+}
+
+function randomCommitCount() {
+  return (
+    Math.floor(
+      Math.random() * (MAX_COMMITS - MIN_COMMITS + 1)
+    ) + MIN_COMMITS
+  );
+}
+
+function gitCommit(message) {
+  execSync(`git add ${LOG_FILE} ${SCHEDULE_FILE}`);
+
+  execSync(
+    `git commit -m "${message}"`,
+    {
+      stdio: "ignore",
     }
-
-    const data = {
-
-        week,
-
-        days: randomDays()
-
-    };
-
-    fs.writeFileSync(scheduleFile,JSON.stringify(data,null,2));
-
-    return data;
-
+  );
 }
 
-async function fetchWeather(){
-
-    const response = await fetch(URL);
-
-    const data = await response.json();
-
-    return data.current_weather;
-
-}
-
-async function main(){
-
+async function main() {
+  try {
     const schedule = loadSchedule();
 
     const today = new Date().getDay();
 
-    console.log("Minggu :",schedule.week);
+    console.log(`Week : ${schedule.week}`);
+    console.log(`Active days : ${schedule.days.join(", ")}`);
 
-    console.log("Hari aktif :",schedule.days);
-
-    if(!schedule.days.includes(today)){
-
-        console.log("Hari ini tidak dijadwalkan melakukan logging.");
-
-        return;
-
+    if (!schedule.days.includes(today)) {
+      console.log("Today is not scheduled.");
+      return;
     }
 
     const weather = await fetchWeather();
 
-    if(!weather){
+    createLogFile();
 
-        console.log("Tidak dapat mengambil data.");
+    const commitCount = randomCommitCount();
 
-        return;
+    console.log(`Creating ${commitCount} commits...`);
 
+    for (let i = 1; i <= commitCount; i++) {
+      appendLog(weather, i, commitCount);
+
+      gitCommit(
+        `chore(weather): update log (${i}/${commitCount})`
+      );
     }
 
-    if(!fs.existsSync(logFile)){
-
-        fs.writeFileSync(
-            logFile,
-`| Waktu | Temperatur | Angin | Weather Code |
-|---|---:|---:|---:|
-`
-        );
-
-    }
-
-    const now = new Date();
-
-    const line =
-`| ${now.toLocaleString("sv-SE",{timeZone:"Asia/Jakarta"})} | ${weather.temperature}°C | ${weather.windspeed} km/h | ${weather.weathercode} |
-`;
-
-    fs.appendFileSync(logFile,line);
-
-    execSync(`git add ${logFile} ${scheduleFile}`);
-
-    try{
-
-        execSync(`git commit -m "chore: weather log"`);
-
-        console.log("Commit berhasil.");
-
-    }catch{
-
-        console.log("Tidak ada perubahan.");
-
-    }
-
+    console.log("Done.");
+  } catch (error) {
+    console.error(error);
+    process.exit(1);
+  }
 }
 
 main();
